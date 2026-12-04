@@ -18,9 +18,12 @@ class LadderWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.overall, "${(r.overall * 100).toInt()}%")
             v.setTextViewText(R.id.cleared, "${r.cleared}/${r.steps.size} cleared")
             v.setTextViewText(R.id.level, "${(st.p * 100).toInt()}%")
+            val nx = r.steps.getOrNull(r.cur + 1)
+            v.setTextViewText(R.id.next, if (nx != null) "Up next: ${nx.title}" else "Last level")
+            v.setTextViewText(R.id.eta, "\$30K by ${Ladder.eta(c)}")
             v.setTextViewText(R.id.name, "Lv ${r.cur + 1}: ${st.title}")
             v.setProgressBar(R.id.sbar, 1000, (st.p * 1000).toInt(), false)
-            v.setTextViewText(R.id.left, "${Ladder.money(st.have)} of ${Ladder.money(st.need)} · ${st.left}")
+            v.setTextViewText(R.id.left, "${Ladder.money(st.have)} of ${Ladder.money(st.need)}")
             val pi = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             v.setOnClickPendingIntent(R.id.root, pi)
             return v

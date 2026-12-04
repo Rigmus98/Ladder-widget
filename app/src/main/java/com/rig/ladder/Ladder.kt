@@ -1,6 +1,9 @@
 package com.rig.ladder
 
 import android.content.Context
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import kotlin.math.max
 import kotlin.math.min
 
@@ -62,5 +65,39 @@ object Ladder {
         var cur = s.indexOfFirst { it.p < 1 }; if (cur < 0) cur = s.size - 1
         val overall = (cur + (if (s[cur].p < 1) s[cur].p else 1.0)) / s.size
         return Result(s, cur, overall, s.count { it.p >= 1 })
+    }
+
+    /** Best-case finish date for $30K net at 3%/day on every trading day, following the ladder. */
+    fun eta(c: Context): String {
+        val sp = prefs(c)
+        fun n(k: String): Double? = sp.getString(k, null)?.replace(",", "")?.replace("$", "")?.trim()?.toDoubleOrNull()
+        val bal = mutableMapOf<String, Double>()
+        for (k in A.keys) n(k)?.let { bal[k] = it }
+        var ev = n("e100"); var safe = n("safe") ?: 0.0; var got = n("counted") ?: 0.0
+        if (bal.isEmpty() && ev == null) return "—"
+        val order = mutableListOf("k10" to 380.0, "k25" to 950.0, "k50" to 1900.0).filter { it.first !in bal }.toMutableList()
+        val fundNeed = mapOf("k5" to 190.0, "k10" to 380.0, "k25" to 950.0, "k50" to 1900.0)
+        var d = LocalDate.now(); var days = 0
+        fun holiday(x: LocalDate) = (x.monthValue == 12 && x.dayOfMonth == 25) || (x.monthValue == 1 && x.dayOfMonth == 1)
+        while (got < 30000 && days < 500) {
+            d = d.plusDays(1)
+            if (d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY || holiday(d)) continue
+            days++
+            for (k in bal.keys.toList()) bal[k] = bal[k]!! + A[k]!![0] * .03
+            if (ev != null) { ev = ev!! + 3000; if (ev!! >= 110000) { ev = null; bal["f100"] = 100000.0 } }
+            fun avail() = bal.entries.sumOf { max(0.0, it.value - A[it.key]!![1]) }
+            fun claim(amt: Double) { var a = amt; for (k in bal.keys.toList()) { val t = min(a, max(0.0, bal[k]!! - A[k]!![1])); bal[k] = bal[k]!! - t; a -= t } }
+            while (true) {
+                val big = listOf("k50", "k25", "k10", "k5").firstOrNull { it in bal } ?: "k5"
+                val need = fundNeed[big]!! - safe
+                if (need > .01) { if (avail() * .95 >= need) { claim(need / .95); safe += need; continue } else break }
+                if (order.isNotEmpty()) { val (k, price) = order[0]
+                    if (avail() * .95 >= price) { claim(price / .95); bal[k] = A[k]!![0]; order.removeAt(0); continue } else break }
+                if (ev == null && "f100" !in bal && n("f100") == null) {
+                    if (avail() * .95 >= 2160) { claim(2160 / .95); ev = 100000.0; continue } else break }
+                val a = avail(); claim(a); got += a * .95; break
+            }
+        }
+        return if (days >= 500) "—" else d.format(DateTimeFormatter.ofPattern("MMM d"))
     }
 }

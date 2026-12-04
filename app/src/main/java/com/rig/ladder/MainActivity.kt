@@ -51,7 +51,7 @@ class MainActivity : Activity() {
     private fun render() {
         val r = Ladder.compute(this)
         list.removeAllViews()
-        list.addView(TextView(this).apply { text = "Overall ${(r.overall * 100).toInt()}% · ${r.cleared} of ${r.steps.size} cleared"
+        list.addView(TextView(this).apply { text = "Overall ${(r.overall * 100).toInt()}% · ${r.cleared} of ${r.steps.size} cleared · \$30K by ${Ladder.eta(this@MainActivity)} at 3%/day"
             setTextColor(0xFFE6ECFF.toInt()); textSize = 16f; setPadding(0, dp(4), 0, dp(12)) })
         r.steps.forEachIndexed { i, s ->
             val done = s.p >= 1; val now = i == r.cur && !done
